@@ -1291,6 +1291,8 @@ class AgentRunOrchestrator:
             raise ValueError('Agent event Workspace does not match its trusted ExecutionContext')
         if not event.input.attachments and not event.input.to_text().strip():
             return False
+        if binding.processor_type == 'pipeline':
+            return False
         descriptor = await self.registry.get(execution_context, binding.runner_id, bound_plugins)
         if session_controls.declaration(descriptor, getattr(binding, 'runner_config', {})):
             if query is not None and session_controls.scope(event, binding) in self.session_admission.active:
@@ -1465,13 +1467,15 @@ class AgentRunOrchestrator:
         """Rebuild unacknowledged steering inputs after a run restart."""
         if binding is not None and session_controls.declaration(descriptor, binding.runner_config):
             return []
+        if binding is not None and binding.processor_type == 'pipeline':
+            return []
         if not event.conversation_id or not descriptor.supports_steering():
             return []
         from .event_log_store import EventLogStore
 
         store = EventLogStore(self.ap.persistence_mgr.get_db_engine())
         records = await store.list_pending_steering(
-            conversation_id=event.conversation_id,
+            conversation_id=event.ledger_conversation_id,
             runner_id=descriptor.id,
             bot_id=event.bot_id,
             workspace_id=event.workspace_id,

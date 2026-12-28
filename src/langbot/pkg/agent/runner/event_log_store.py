@@ -426,7 +426,15 @@ class EventLogStore:
             if run_id is not None:
                 query = query.where(self._steering_field('delivery_run_id') == run_id)
             if conversation_id is not None:
-                query = query.where(EventLog.conversation_id == conversation_id)
+                from ...persistence.session_summary_contract import parse_group_member_id
+
+                conversation_ids = [conversation_id]
+                member = parse_group_member_id(conversation_id)
+                if member:
+                    ledger_conversation_id = f'group_{member[0]}'
+                    if ledger_conversation_id not in conversation_ids:
+                        conversation_ids.append(ledger_conversation_id)
+                query = query.where(EventLog.conversation_id.in_(conversation_ids))
             if workspace_id is not None:
                 query = query.where(EventLog.workspace_id == workspace_id)
             result = await session.execute(query)
