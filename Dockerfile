@@ -115,13 +115,21 @@ RUN uv sync --frozen --no-dev --extra audio $UV_SKIP_ONNX $UV_SKIP_K8S
 
 FROM python:3.12-slim-trixie AS langbot
 
-# Keep testing packages isolated to the SQLite release with the WAL-reset fix.
-RUN printf 'deb http://deb.debian.org/debian forky main\n' > /etc/apt/sources.list.d/sqlite.list \
-    && printf 'Package: libsqlite3-0\nPin: release n=forky\nPin-Priority: 990\n\nPackage: *\nPin: release n=forky\nPin-Priority: -1\n' > /etc/apt/preferences.d/sqlite \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends libsqlite3-0=3.54.1-2 \
-    && python -c 'import sqlite3; assert sqlite3.sqlite_version == "3.54.1"' \
-    && rm -rf /var/lib/apt/lists/*
+# Keep the SQLite 3.54.1 release with the WAL-reset fix. Debian forky no longer
+# ships libsqlite3-0=3.54.1-2, so install the matching package file from the
+# Debian pool. amd64 and arm64 are the architectures this image builds for.
+RUN set -eu; \
+    arch="$(dpkg --print-architecture)"; \
+    case "$arch" in \
+        amd64) hash=7789bf0b2338b781de388d83d7c473f9386c9ef638af110b5c1b3d1debb36f00 ;; \
+        arm64) hash=27416ae5fd9a8a491cacc2316cb08ebf31ac0d3d628da5576e04eeba365605a4 ;; \
+        *) echo "unsupported architecture=$arch" >&2; exit 1 ;; \
+    esac; \
+    python -c "import urllib.request; urllib.request.urlretrieve('http://ftp.debian.org/debian/pool/main/s/sqlite3/libsqlite3-0_3.54.1-2_${arch}.deb', '/tmp/libsqlite3.deb')"; \
+    echo "$hash  /tmp/libsqlite3.deb" | sha256sum -c -; \
+    dpkg -i /tmp/libsqlite3.deb; \
+    rm -f /tmp/libsqlite3.deb; \
+    python -c 'import sqlite3; assert sqlite3.sqlite_version == "3.54.1"'
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
