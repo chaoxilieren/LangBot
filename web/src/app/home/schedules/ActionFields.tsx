@@ -1,4 +1,7 @@
 import { useTranslation } from 'react-i18next';
+import { Plus, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
@@ -181,15 +184,67 @@ export default function ActionFields({
       {draft.action_type === 'agent' && agentPicker}
 
       {draft.action_type === 'bot_message' ? (
-        <Field label={t('schedules.message')} htmlFor="schedule-message">
-          <Textarea
-            id="schedule-message"
-            rows={4}
-            value={draft.message}
-            placeholder={t('schedules.messagePlaceholder')}
-            onChange={(event) => set('message', event.target.value)}
-          />
-        </Field>
+        <>
+          <Field label={t('schedules.message')} htmlFor="schedule-message">
+            <Textarea
+              id="schedule-message"
+              rows={4}
+              value={draft.message}
+              placeholder={t('schedules.messagePlaceholder')}
+              onChange={(event) => set('message', event.target.value)}
+            />
+          </Field>
+          <Field
+            label={t('schedules.imageUrl')}
+            hint={t('schedules.imageUrlHint')}
+          >
+            <div className="grid gap-2">
+              {draft.message_images.map((url, index) => (
+                <div key={index} className="flex items-center gap-2">
+                  <Input
+                    id={index === 0 ? 'schedule-image' : undefined}
+                    value={url}
+                    placeholder="https://example.com/pic.png"
+                    aria-label={t('schedules.imageUrl')}
+                    onChange={(event) => {
+                      const next = [...draft.message_images];
+                      next[index] = event.target.value;
+                      set('message_images', next);
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t('schedules.removeImage')}
+                    disabled={draft.message_images.length <= 1}
+                    onClick={() =>
+                      set(
+                        'message_images',
+                        draft.message_images.filter((_, i) => i !== index),
+                      )
+                    }
+                  >
+                    <X className="size-4" />
+                  </Button>
+                </div>
+              ))}
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    set('message_images', [...draft.message_images, ''])
+                  }
+                >
+                  <Plus className="size-4" />
+                  {t('schedules.addImage')}
+                </Button>
+              </div>
+            </div>
+          </Field>
+        </>
       ) : (
         <Field
           label={t('schedules.prompt')}

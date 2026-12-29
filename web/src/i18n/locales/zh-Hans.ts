@@ -1090,6 +1090,11 @@ const zhHans = {
     targetId: '对象 ID',
     message: '消息内容',
     messagePlaceholder: '例如：周会 10 分钟后开始。',
+    imageUrl: '图片地址（可选，可多张）',
+    imageUrlHint:
+      '填可公开访问的图片地址，一行一张，会按顺序作为图片消息跟在文字后面发送。',
+    addImage: '添加图片',
+    removeImage: '删除图片',
     inChat: '在哪个聊天',
     handledBy: '由谁处理',
     handledByRoute: '按机器人平时的处理方式',

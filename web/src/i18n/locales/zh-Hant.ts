@@ -1087,6 +1087,11 @@ const zhHant = {
     targetId: '對象 ID',
     message: '消息內容',
     messagePlaceholder: '例如：週會 10 分鐘後開始。',
+    imageUrl: '圖片網址（選填，可多張）',
+    imageUrlHint:
+      '填可公開存取的圖片網址，一行一張，會依序作為圖片訊息接在文字後面送出。',
+    addImage: '新增圖片',
+    removeImage: '刪除圖片',
     inChat: '在哪個聊天',
     handledBy: '由谁處理',
     handledByRoute: '按機器人平時的處理方式',

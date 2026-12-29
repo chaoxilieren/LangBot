@@ -1171,6 +1171,11 @@ const jaJP = {
     targetId: '送信先 ID',
     message: 'メッセージ',
     messagePlaceholder: '例：10 分後に定例会議が始まります。',
+    imageUrl: '画像 URL（任意・複数可）',
+    imageUrlHint:
+      '公開されている画像 URL を1行に1つずつ指定すると、本文の直後に順番に画像として送信します。',
+    addImage: '画像を追加',
+    removeImage: '画像を削除',
     inChat: 'どのチャットで',
     handledBy: '処理するもの',
     handledByRoute: 'このチャットにいつも返信している処理',

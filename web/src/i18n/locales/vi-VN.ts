@@ -1160,6 +1160,11 @@ const viVN = {
     targetId: 'ID đích',
     message: 'Tin nhắn',
     messagePlaceholder: 'vd. Cuộc họp tuần bắt đầu sau 10 phút.',
+    imageUrl: 'URL ảnh (không bắt buộc, có thể nhiều ảnh)',
+    imageUrlHint:
+      'URL ảnh công khai, mỗi dòng một ảnh; được gửi dưới dạng ảnh ngay sau văn bản theo thứ tự.',
+    addImage: 'Thêm ảnh',
+    removeImage: 'Xóa ảnh',
     inChat: 'Trong chat',
     handledBy: 'Xử lý bởi',
     handledByRoute: 'Bất kỳ thứ gì thường trả lời chat này',

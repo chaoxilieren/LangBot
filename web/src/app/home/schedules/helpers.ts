@@ -56,6 +56,11 @@ export interface ScheduleDraft {
   target_type: string;
   target_id: string;
   message: string;
+  /**
+   * Optional image URLs, sent as image parts right after the message text.
+   * One entry per input row; blank rows are dropped when the task is saved.
+   */
+  message_images: string[];
   timeout_minutes: string;
   max_attempts: string;
   catch_up: boolean;
@@ -92,6 +97,7 @@ export function emptyDraft(): ScheduleDraft {
     target_type: 'group',
     target_id: '',
     message: '',
+    message_images: [''],
     timeout_minutes: '5',
     max_attempts: '0',
     catch_up: false,
@@ -245,6 +251,27 @@ function messageText(chain: unknown): string {
     .join('');
 }
 
+/** The image URLs of a bot_message chain, in the order they were sent. */
+function messageImages(chain: unknown): string[] {
+  const items = Array.isArray(chain) ? chain : chain ? [chain] : [];
+  const urls: string[] = [];
+  for (const item of items) {
+    if (!item || typeof item !== 'object') continue;
+    const part = item as { type?: unknown; url?: unknown; ref?: unknown };
+    if (
+      (part.type === 'Image' || part.type === 'image') &&
+      (part.url || part.ref)
+    )
+      urls.push(String(part.url ?? part.ref));
+  }
+  return urls;
+}
+
+/** At least one input row, so the form always shows where to type a URL. */
+function imageRows(urls: string[]): string[] {
+  return urls.length ? urls : [''];
+}
+
 function actionDraft(
   type: ScheduleActionType,
   action: Record<string, any>,
@@ -321,6 +348,7 @@ export function draftFromTask(task?: ScheduledTask | null): ScheduleDraft {
     target_type: target.target_type || 'group',
     target_id: target.target_id || '',
     message: messageText(action.message_chain),
+    message_images: imageRows(messageImages(action.message_chain)),
     timeout_minutes: String(
       Math.max(1, Math.round((task.timeout_seconds || 300) / 60)),
     ),
@@ -401,13 +429,22 @@ function actionPayload(draft: ScheduleDraft): Record<string, unknown> {
       },
     };
   }
+  // A bot message is text, any number of images, or both; the core accepts
+  // Image parts beside the plain text in the same chain and the adapter sends
+  // them one by one.
+  const text = draft.message.trim();
+  const images = draft.message_images.map((url) => url.trim()).filter(Boolean);
+  const parts: Record<string, unknown>[] = [
+    ...(text ? [{ type: 'Plain', text: draft.message }] : []),
+    ...images.map((url) => ({ type: 'Image', url })),
+  ];
   return {
     action_type,
     action_spec: {
       type: 'bot_message',
       bot_uuid: draft.bot_uuid,
       target,
-      message_chain: [{ type: 'Plain', text: draft.message }],
+      message_chain: parts.length ? parts : [{ type: 'Plain', text: '' }],
     },
   };
 }
@@ -481,7 +518,11 @@ export function draftProblem(
   if (needsTarget && !draft.target_id.trim()) return 'schedules.errors.target';
   if (needsAgent && !draft.agent_uuid) return 'schedules.errors.agent';
   if (draft.action_type === 'bot_message') {
-    if (!draft.message.trim()) return 'schedules.errors.message';
+    if (
+      !draft.message.trim() &&
+      !draft.message_images.some((url) => url.trim())
+    )
+      return 'schedules.errors.message';
   } else if (!draft.prompt_template.trim()) return 'schedules.errors.prompt';
   return null;
 }

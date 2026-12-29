@@ -1167,6 +1167,11 @@ const enUS = {
     targetId: 'Target ID',
     message: 'Message',
     messagePlaceholder: 'e.g. Weekly meeting starts in 10 minutes.',
+    imageUrl: 'Image URL (optional, multiple allowed)',
+    imageUrlHint:
+      'Public image URLs, one per row. They are sent as images right after the message text, in order.',
+    addImage: 'Add image',
+    removeImage: 'Remove image',
     inChat: 'In chat',
     handledBy: 'Handled by',
     handledByRoute: 'Whatever normally answers this chat',

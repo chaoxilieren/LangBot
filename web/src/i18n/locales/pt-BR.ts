@@ -1192,6 +1192,11 @@ const ptBR = {
     targetId: 'ID do destino',
     message: 'Mensagem',
     messagePlaceholder: 'ex.: A reunião semanal começa em 10 minutos.',
+    imageUrl: 'URL da imagem (opcional, várias permitidas)',
+    imageUrlHint:
+      'URLs públicas de imagens, uma por linha; são enviadas como imagens logo após o texto, na ordem.',
+    addImage: 'Adicionar imagem',
+    removeImage: 'Remover imagem',
     inChat: 'No chat',
     handledBy: 'Tratado por',
     handledByRoute: 'O que normalmente responde neste chat',

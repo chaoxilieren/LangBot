@@ -1180,6 +1180,11 @@ const esES = {
     targetId: 'ID de destino',
     message: 'Mensaje',
     messagePlaceholder: 'p. ej. La reunión semanal empieza en 10 minutos.',
+    imageUrl: 'URL de imagen (opcional, varias permitidas)',
+    imageUrlHint:
+      'URLs públicas de imágenes, una por fila; se envían como imágenes justo después del texto, en orden.',
+    addImage: 'Añadir imagen',
+    removeImage: 'Quitar imagen',
     inChat: 'En el chat',
     handledBy: 'Gestionado por',
     handledByRoute: 'Lo que normalmente responde a este chat',
