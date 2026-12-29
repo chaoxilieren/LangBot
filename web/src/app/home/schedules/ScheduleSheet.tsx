@@ -20,12 +20,14 @@ import type {
 } from '@/app/infra/entities/schedule';
 import {
   formatDateTime,
+  messageImages,
   relativeTime,
   runReason,
   scheduleDescription,
   serverDate,
   targetsForDisplay,
 } from './helpers';
+import ScheduleImages from './ScheduleImages';
 import { ActionTile, RunBadge, StateBadge } from './parts';
 import TaskActions, { type TaskOperations } from './TaskActions';
 
@@ -178,6 +180,7 @@ export function ActionSummary({ task }: { task: ScheduledTask }) {
           <span className="line-clamp-4 whitespace-pre-wrap">
             {chain.map((item) => asRecord(item).text || '').join('') || '—'}
           </span>
+          <ScheduleImages images={messageImages(action.message_chain)} />
         </Detail>
       </div>
     );

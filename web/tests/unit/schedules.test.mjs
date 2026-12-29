@@ -9,6 +9,7 @@ const {
   draftFromTask,
   draftProblem,
   emptyDraft,
+  scheduleImageSrc,
   previewForDisplay,
   recentRunsForDisplay,
   runReason,
@@ -269,6 +270,41 @@ test('a message task sends a platform text component', () => {
       action_type: 'bot_message',
     }).message,
     'hello',
+  );
+});
+
+test('a message task keeps image addresses and uploaded images in send order', () => {
+  const uploaded = 'v1/instance/workspace/1/upload_image/account:owner/pic.png';
+  const payload = buildSchedulePayload({
+    ...draft(),
+    action_type: 'bot_message',
+    message: 'hello',
+    message_images: ['https://example.com/a.png', uploaded, ''],
+  });
+  assert.deepEqual(payload.action_spec.message_chain, [
+    { type: 'Plain', text: 'hello' },
+    { type: 'Image', url: 'https://example.com/a.png' },
+    { type: 'Image', url: uploaded },
+  ]);
+  assert.deepEqual(
+    draftFromTask({
+      ...payload,
+      schedule_type: 'cron',
+      action_type: 'bot_message',
+    }).message_images,
+    ['https://example.com/a.png', uploaded],
+  );
+});
+
+test('uploaded schedule images preview through the files API', () => {
+  const uploaded = 'v1/instance/workspace/1/upload_image/account:owner/pic.png';
+  assert.equal(
+    scheduleImageSrc('https://example.com/a.png'),
+    'https://example.com/a.png',
+  );
+  assert.equal(
+    scheduleImageSrc(uploaded),
+    '/api/v1/files/image/v1/instance/workspace/1/upload_image/account%3Aowner/pic.png',
   );
 });
 

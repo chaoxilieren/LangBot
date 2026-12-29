@@ -1,10 +1,13 @@
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, X } from 'lucide-react';
+import { Plus, Upload, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+import { backendClient } from '@/app/infra/http';
 import type { Agent, Bot } from '@/app/infra/entities/api';
 import {
   BotOption,
@@ -15,6 +18,7 @@ import { SessionSelector } from '@/app/home/components/session-select/SessionSel
 import { splitSession } from '@/app/home/components/session-select/session-value';
 import { ACTION_ICONS, Choice, Field } from './parts';
 import ProactiveNotice from '@/app/home/components/proactive/ProactiveNotice';
+import ScheduleImages from './ScheduleImages';
 
 const KINDS = ['conversation', 'bot_message', 'agent'] as const;
 
@@ -29,13 +33,49 @@ export default function ActionFields({
   set,
   agents,
   bots,
+  onUploadingChange,
 }: {
   draft: ScheduleDraft;
   set: Set;
   agents: Agent[];
   bots: Bot[];
+  onUploadingChange?: (uploading: boolean) => void;
 }) {
   const { t } = useTranslation();
+  const [uploadingRows, setUploadingRows] = useState(0);
+  const uploadingRowsRef = useRef(0);
+  const imagesRef = useRef(draft.message_images);
+  imagesRef.current = draft.message_images;
+
+  useEffect(() => {
+    onUploadingChange?.(uploadingRows > 0);
+  }, [onUploadingChange, uploadingRows]);
+
+  const markUploading = (delta: number) => {
+    uploadingRowsRef.current = Math.max(0, uploadingRowsRef.current + delta);
+    onUploadingChange?.(uploadingRowsRef.current > 0);
+    setUploadingRows(uploadingRowsRef.current);
+  };
+
+  async function uploadImage(index: number, file: File | undefined) {
+    if (!file) return;
+    markUploading(1);
+    try {
+      const uploaded = await backendClient.uploadWebSocketImage(
+        'schedule',
+        file,
+      );
+      const next = [...imagesRef.current];
+      next[index] = uploaded.file_key;
+      set('message_images', next);
+    } catch (cause) {
+      toast.error(
+        (cause as { msg?: string }).msg || t('schedules.imageUploadFailed'),
+      );
+    } finally {
+      markUploading(-1);
+    }
+  }
   const inChat = draft.action_type !== 'agent';
   const agentOptions = agents
     .filter(
@@ -200,33 +240,64 @@ export default function ActionFields({
           >
             <div className="grid gap-2">
               {draft.message_images.map((url, index) => (
-                <div key={index} className="flex items-center gap-2">
-                  <Input
-                    id={index === 0 ? 'schedule-image' : undefined}
-                    value={url}
-                    placeholder="https://example.com/pic.png"
-                    aria-label={t('schedules.imageUrl')}
-                    onChange={(event) => {
-                      const next = [...draft.message_images];
-                      next[index] = event.target.value;
-                      set('message_images', next);
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('schedules.removeImage')}
-                    disabled={draft.message_images.length <= 1}
-                    onClick={() =>
-                      set(
-                        'message_images',
-                        draft.message_images.filter((_, i) => i !== index),
-                      )
-                    }
-                  >
-                    <X className="size-4" />
-                  </Button>
+                <div key={index} className="grid gap-2">
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id={index === 0 ? 'schedule-image' : undefined}
+                      value={url}
+                      placeholder="https://example.com/pic.png"
+                      aria-label={t('schedules.imageUrl')}
+                      onChange={(event) => {
+                        const next = [...draft.message_images];
+                        next[index] = event.target.value;
+                        set('message_images', next);
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label={t('schedules.uploadImage')}
+                      disabled={uploadingRows > 0}
+                      onClick={() =>
+                        document
+                          .getElementById(`schedule-image-file-${index}`)
+                          ?.click()
+                      }
+                    >
+                      <Upload className="size-4" />
+                    </Button>
+                    <input
+                      id={`schedule-image-file-${index}`}
+                      type="file"
+                      accept="image/jpeg,image/png,image/gif,image/webp"
+                      className="hidden"
+                      aria-label={t('schedules.uploadImage')}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = '';
+                        void uploadImage(index, file);
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t('schedules.removeImage')}
+                      disabled={
+                        draft.message_images.length <= 1 || uploadingRows > 0
+                      }
+                      onClick={() =>
+                        set(
+                          'message_images',
+                          draft.message_images.filter((_, i) => i !== index),
+                        )
+                      }
+                    >
+                      <X className="size-4" />
+                    </Button>
+                  </div>
+                  {url.trim() ? <ScheduleImages images={[url]} /> : null}
                 </div>
               ))}
               <div>
@@ -234,6 +305,7 @@ export default function ActionFields({
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={uploadingRows > 0}
                   onClick={() =>
                     set('message_images', [...draft.message_images, ''])
                   }

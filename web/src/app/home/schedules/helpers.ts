@@ -252,7 +252,7 @@ function messageText(chain: unknown): string {
 }
 
 /** The image URLs of a bot_message chain, in the order they were sent. */
-function messageImages(chain: unknown): string[] {
+export function messageImages(chain: unknown): string[] {
   const items = Array.isArray(chain) ? chain : chain ? [chain] : [];
   const urls: string[] = [];
   for (const item of items) {
@@ -270,6 +270,22 @@ function messageImages(chain: unknown): string[] {
 /** At least one input row, so the form always shows where to type a URL. */
 function imageRows(urls: string[]): string[] {
   return urls.length ? urls : [''];
+}
+
+/** True when the value is a LangBot uploaded-image storage key. */
+export function isUploadedScheduleImage(value: string): boolean {
+  return value.trim().startsWith('v1/');
+}
+
+/** Browser src for a schedule image address or an uploaded LangBot file key. */
+export function scheduleImageSrc(value: string): string {
+  const trimmed = value.trim();
+  if (!isUploadedScheduleImage(trimmed)) return trimmed;
+  const encoded = trimmed
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+  return `/api/v1/files/image/${encoded}`;
 }
 
 function actionDraft(

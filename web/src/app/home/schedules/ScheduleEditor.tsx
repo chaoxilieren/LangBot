@@ -70,6 +70,7 @@ export default function ScheduleEditor({
   const [agents, setAgents] = useState<Agent[]>([]);
   const [bots, setBots] = useState<Bot[]>([]);
   const [saving, setSaving] = useState(false);
+  const [uploadingImages, setUploadingImages] = useState(false);
   const [showProblem, setShowProblem] = useState(false);
 
   const workflowOwned = task?.owner_type === 'workflow';
@@ -78,6 +79,7 @@ export default function ScheduleEditor({
   useEffect(() => {
     if (!open) return;
     setDraft(draftFromTask(task));
+    setUploadingImages(false);
     setShowProblem(false);
     let cancelled = false;
     // New schedules follow the Workspace time zone once it is set.
@@ -109,6 +111,7 @@ export default function ScheduleEditor({
   const problem = draftProblem(draft, task);
 
   async function save() {
+    if (uploadingImages) return;
     if (problem) {
       setShowProblem(true);
       return;
@@ -192,6 +195,7 @@ export default function ScheduleEditor({
                   <ActionFields
                     draft={draft}
                     set={set}
+                    onUploadingChange={setUploadingImages}
                     agents={agents}
                     bots={bots}
                   />
@@ -276,7 +280,10 @@ export default function ScheduleEditor({
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={() => void save()} disabled={saving}>
+            <Button
+              onClick={() => void save()}
+              disabled={saving || uploadingImages}
+            >
               {saving && <Loader2 className="size-4 animate-spin" />}
               {t('common.save')}
             </Button>

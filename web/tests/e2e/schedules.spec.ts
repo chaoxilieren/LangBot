@@ -79,6 +79,31 @@ const schedules: ScheduledTask[] = [
     },
     recent_runs_json: [],
   },
+  {
+    uuid: 'poster',
+    name: 'Poster with images',
+    enabled: true,
+    owner_type: 'user',
+    status: 'active',
+    schedule_type: 'cron',
+    cron_expression: '0 9 * * *',
+    timezone: 'UTC',
+    action_type: 'bot_message',
+    action_spec: {
+      type: 'bot_message',
+      bot_uuid: 'bot',
+      target: { target_type: 'group', target_id: 'engineering' },
+      message_chain: [
+        { type: 'Plain', text: 'See attached' },
+        { type: 'Image', url: 'https://images.example.test/poster.png' },
+        {
+          type: 'Image',
+          url: 'v1/mock-instance/workspace-default/1/upload_image/mock-owner/poster.png',
+        },
+      ],
+    },
+    recent_runs_json: [],
+  },
 ];
 const previewDates = {
   daily: [
@@ -492,6 +517,93 @@ test('pause, resume, run now, archive and delete operate on the chosen schedule'
     ['POST', api + '/summary/trigger', {}],
     ['POST', api + '/summary/archive', {}],
     ['DELETE', api + '/summary', null],
+  ]);
+});
+
+test('overview shows message images in send order', async ({ page }) => {
+  const uploaded =
+    'v1/mock-instance/workspace-default/1/upload_image/mock-owner/poster.png';
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=',
+    'base64',
+  );
+  await openSchedules(page, false, async () => {
+    await page.route('https://images.example.test/poster.png', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: png }),
+    );
+    await page.route('**/api/v1/files/image/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: png }),
+    );
+  });
+  await row(page, 'Poster with images').click();
+  const sheet = page.getByRole('dialog', { name: /Poster with images/ });
+  await expect(sheet.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
+    'data-state',
+    'active',
+  );
+  const images = sheet.getByTestId('schedule-image');
+  await expect(images).toHaveCount(2);
+  await expect(images.nth(0)).toHaveAttribute(
+    'src',
+    'https://images.example.test/poster.png',
+  );
+  await expect(images.nth(1)).toHaveAttribute(
+    'src',
+    /blob:|\/api\/v1\/files\/image\//,
+  );
+  await images.nth(0).click();
+  await expect(page.locator('.PhotoView-Portal')).toBeVisible();
+  expect(uploaded).toContain('upload_image');
+});
+
+test('editing a message task can upload an image and save the file key', async ({
+  page,
+}) => {
+  const uploaded =
+    'v1/mock-instance/workspace-default/1/upload_image/mock-owner/uploaded.png';
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=',
+    'base64',
+  );
+  const requests = await openSchedules(page, false, async () => {
+    await page.route('**/api/v1/files/images', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: { file_key: uploaded },
+          timestamp: Date.now(),
+        }),
+      }),
+    );
+    await page.route('**/api/v1/files/image/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: png }),
+    );
+    await page.route('https://images.example.test/poster.png', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: png }),
+    );
+  });
+  await menu(page, row(page, 'Poster with images'), 'Edit');
+  const dialog = page.getByRole('dialog', { name: 'Edit schedule' });
+  await dialog.locator('input[type="file"]').first().setInputFiles({
+    name: 'uploaded.png',
+    mimeType: 'image/png',
+    buffer: png,
+  });
+  await expect(dialog.getByTestId('schedule-image').first()).toBeVisible();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  const puts = callsTo(requests, 'PUT', '/poster');
+  expect(puts).toHaveLength(1);
+  expect(puts[0].postDataJSON().action_spec.message_chain).toEqual([
+    { type: 'Plain', text: 'See attached' },
+    { type: 'Image', url: uploaded },
+    {
+      type: 'Image',
+      url: 'v1/mock-instance/workspace-default/1/upload_image/mock-owner/poster.png',
+    },
   ]);
 });
 
