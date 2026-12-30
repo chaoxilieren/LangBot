@@ -25,11 +25,12 @@ bases and plugin binding. Both use assistant exposure.
 `OperationsRouterGroup` exposes `/api/v1/operations`. Catalog and describe GET
 routes use `USER_TOKEN_OR_API_KEY`. POST execute and stream routes also accept a
 bot credential (`USER_TOKEN_API_KEY_OR_BOT_CREDENTIAL`). A bot credential may
-call `bot.me` and `bot.session_candidates` for the bound bot. Session remarks
+call `bot.me`, `bot.session_candidates`, `schedule.preview` and `schedule.create`
+for the bound bot. Session remarks
 are stored per bot and session target and are maintained by admin HTTP, not by
 the credential. Target allowlist entries and the one-click open switch are also
 admin HTTP only; a new bot starts with an empty allowlist and one-click open
-off. Only the catalog GET
+off. Third-party create writes a send-message task owned by the bound bot. Only the catalog GET
 uses `operation_catalog()`. An individual GET uses `lookup_operation()` and
 builds schemas for the selected operation. Both apply principal and permission
 filters and omit `exposure: none`. POSTs look up the requested ID without

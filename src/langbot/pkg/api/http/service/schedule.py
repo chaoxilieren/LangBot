@@ -287,7 +287,20 @@ class ScheduleService:
         row = await self.repository.get_task(require_workspace_uuid(context), schedule_uuid)
         return _dump(row) if row is not None else None
 
+    @staticmethod
+    def _is_bot_credential(context: TenantContext) -> bool:
+        principal = getattr(context, 'principal', None)
+        return getattr(principal, 'principal_type', None) is PrincipalType.BOT_CREDENTIAL
+
     async def create_schedule(self, context: TenantContext, schedule_data: dict) -> dict:
+        if self._is_bot_credential(context):
+            from .bot_third_party_schedule import BotThirdPartyScheduleService
+
+            created = await BotThirdPartyScheduleService(self.ap).create_schedule(context, schedule_data)
+            workspace_uuid = require_workspace_uuid(context)
+            await self._audit(workspace_uuid, 'create', created.get('uuid'))
+            schedule_usage.task_changed(self.ap, context, workspace_uuid, 'create', created)
+            return created
         workspace_uuid = require_workspace_uuid(context)
         max_tasks = self.max_tasks
         try:
@@ -649,7 +662,10 @@ class ScheduleService:
         return deleted
 
     async def preview_schedule(self, context: TenantContext, schedule_data: dict, count: int = 5) -> dict:
-        del context
+        if self._is_bot_credential(context):
+            from .bot_third_party_schedule import BotThirdPartyScheduleService
+
+            return await BotThirdPartyScheduleService(self.ap).preview_schedule(context, schedule_data, count)
         values = dict(schedule_data)
         values.setdefault('schedule_type', values.pop('type', None))
         if not values.get('schedule_type'):

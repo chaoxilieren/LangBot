@@ -316,12 +316,12 @@ if card["ok"]:
 | 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
 | 归档定时任务 | `schedule.archive`<br/>`workspace.schedule.archive()` | 高危 | `resource.manage` |
-| 创建定时任务 | `schedule.create`<br/>`workspace.schedule.create()` | 高危 | `resource.manage` |
+| 创建定时任务 | `schedule.create`<br/>`workspace.schedule.create()` | 高危 | `schedule.manage` |
 | 删除定时任务 | `schedule.delete`<br/>`workspace.schedule.delete()` | 高危 | `resource.manage` |
 | 定时任务详情 | `schedule.get`<br/>`workspace.schedule.get()` | 读 | `resource.view` |
 | 定时任务列表 | `schedule.list`<br/>`workspace.schedule.list()` | 读 | `resource.view` |
 | 暂停定时任务 | `schedule.pause`<br/>`workspace.schedule.pause()` | 写 | `resource.manage` |
-| 预览定时任务 | `schedule.preview`<br/>`workspace.schedule.preview()` | 读 | `resource.view` |
+| 预览定时任务 | `schedule.preview`<br/>`workspace.schedule.preview()` | 读 | `schedule.view` |
 | 恢复定时任务 | `schedule.resume`<br/>`workspace.schedule.resume()` | 写 | `resource.manage` |
 | 取消定时任务运行 | `schedule.run_cancel`<br/>`workspace.schedule.run_cancel()` | 高危 | `resource.manage` |
 | 定时任务运行记录 | `schedule.runs`<br/>`workspace.schedule.runs()` | 读 | `resource.view` |

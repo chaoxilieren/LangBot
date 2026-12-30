@@ -316,12 +316,12 @@ These operations manage every schedule in the Workspace. A plugin that only mana
 | Operation | ID and method | Risk | Granting member needs |
 | --- | --- | --- | --- |
 | Archive Scheduled Task<br/>Archive a scheduled task while retaining its run history. | `schedule.archive`<br/>`workspace.schedule.archive()` | High risk | `resource.manage` |
-| Create Scheduled Task<br/>Create a tenant-scoped scheduled task. | `schedule.create`<br/>`workspace.schedule.create()` | High risk | `resource.manage` |
+| Create Scheduled Task<br/>Create a tenant-scoped scheduled task. | `schedule.create`<br/>`workspace.schedule.create()` | High risk | `schedule.manage` |
 | Delete Scheduled Task<br/>Delete a scheduled task and its retained history. | `schedule.delete`<br/>`workspace.schedule.delete()` | High risk | `resource.manage` |
 | Get Scheduled Task<br/>Get one scheduled task from the authenticated Workspace. | `schedule.get`<br/>`workspace.schedule.get()` | Read | `resource.view` |
 | List Scheduled Tasks<br/>List scheduled tasks in the authenticated Workspace. | `schedule.list`<br/>`workspace.schedule.list()` | Read | `resource.view` |
 | Pause Scheduled Task<br/>Pause a scheduled task without deleting its definition. | `schedule.pause`<br/>`workspace.schedule.pause()` | Write | `resource.manage` |
-| Preview Schedule<br/>Preview upcoming fire times without creating a task. | `schedule.preview`<br/>`workspace.schedule.preview()` | Read | `resource.view` |
+| Preview Schedule<br/>Preview upcoming fire times without creating a task. | `schedule.preview`<br/>`workspace.schedule.preview()` | Read | `schedule.view` |
 | Resume Scheduled Task<br/>Resume a paused scheduled task. | `schedule.resume`<br/>`workspace.schedule.resume()` | Write | `resource.manage` |
 | Cancel Scheduled Run<br/>Cancel one running scheduled occurrence. | `schedule.run_cancel`<br/>`workspace.schedule.run_cancel()` | High risk | `resource.manage` |
 | List Scheduled Runs<br/>List recent runs for one scheduled task. | `schedule.runs`<br/>`workspace.schedule.runs()` | Read | `resource.view` |
