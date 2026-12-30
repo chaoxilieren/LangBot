@@ -1,4 +1,4 @@
-"""Preview and create send-message schedules for a bot credential."""
+"""Preview, create and manage send-message schedules for a bot credential."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import typing
 
 from ....schedule.parser import ScheduleSpec
 from ....utils.outbound_url import UnsafeOutboundUrlError, assert_safe_outbound_url
+from ....workspace.errors import WorkspaceNotFoundError
 from ...application.contracts import ApplicationAPIError, ApplicationAPIException
 from ...context import PrincipalType
 from .bot_credential import BotCredentialMismatchError
@@ -16,7 +17,9 @@ if typing.TYPE_CHECKING:
     from ....core.app import Application
 
 OWNER_TYPE = 'bot'
+PAUSE_REASON_MANUAL = 'manual'
 MAX_UNARCHIVED_TASKS = 50
+MAX_RUN_RECORDS = 200
 MAX_TEXT_LENGTH = 2000
 MAX_IMAGE_URLS = 9
 TARGET_TYPES = frozenset({'person', 'group'})
@@ -55,8 +58,14 @@ def _task_limit() -> ApplicationAPIException:
     return ApplicationAPIException(ApplicationAPIError('task_limit_reached', 'Third-party task limit reached', 409))
 
 
+def dump_third_party_schedule(row: dict[str, typing.Any]) -> dict[str, typing.Any]:
+    data = dict(row)
+    data['pause_reason'] = PAUSE_REASON_MANUAL if data.get('manual_paused') else None
+    return data
+
+
 class BotThirdPartyScheduleService:
-    """Third-party schedule preview and create, bound to one bot credential."""
+    """Third-party schedule preview, create and manage, bound to one bot credential."""
 
     def __init__(self, ap: Application) -> None:
         self.ap = ap
@@ -174,8 +183,66 @@ class BotThirdPartyScheduleService:
         return target_type, normalized_id
 
     async def _unarchived_count(self, context: TenantContext, bot_uuid: str) -> int:
-        rows = await self.ap.schedule_service.list_schedules(context, include_archived=False)
+        rows = await self.list_schedules(context, include_archived=False)
         return sum(1 for row in rows if row.get('owner_type') == OWNER_TYPE and row.get('owner_ref') == bot_uuid)
+
+    def _is_owned(self, row: dict[str, typing.Any] | None, bot_uuid: str) -> bool:
+        return bool(row) and row.get('owner_type') == OWNER_TYPE and row.get('owner_ref') == bot_uuid
+
+    async def require_visible_schedule(self, context: TenantContext, schedule_uuid: str) -> dict[str, typing.Any]:
+        from .schedule import _dump
+
+        bot_uuid = self._bound_bot_uuid(context, None)
+        stored = await self.ap.schedule_service.repository.get_task(require_workspace_uuid(context), schedule_uuid)
+        if stored is None:
+            raise WorkspaceNotFoundError('Resource not found')
+        row = _dump(stored)
+        if not self._is_owned(row, bot_uuid):
+            raise WorkspaceNotFoundError('Resource not found')
+        return dump_third_party_schedule(row)
+
+    def require_run_limit(self, limit: int) -> int:
+        if not isinstance(limit, int) or limit < 1 or limit > MAX_RUN_RECORDS:
+            raise _invalid(f'limit must be between 1 and {MAX_RUN_RECORDS}')
+        return limit
+
+    def reject_resume_run_at(self, run_at: typing.Any) -> None:
+        if run_at is not None:
+            raise _invalid('run_at cannot be changed; delete and recreate the task')
+
+    async def list_schedules(
+        self,
+        context: TenantContext,
+        status: str | None = None,
+        owner_type: str | None = None,
+        action_type: str | None = None,
+        include_archived: bool = False,
+    ) -> list[dict[str, typing.Any]]:
+        bot_uuid = self._bound_bot_uuid(context, None)
+        rows = await self.ap.schedule_service.repository.list_tasks(
+            require_workspace_uuid(context), include_archived=include_archived
+        )
+        from .schedule import _dump, _value
+
+        listed: list[dict[str, typing.Any]] = []
+        for raw in rows:
+            row = _dump(raw)
+            if not self._is_owned(row, bot_uuid):
+                continue
+            if status is not None and row.get('status') != status:
+                continue
+            if owner_type is not None and row.get('owner_type') != owner_type:
+                continue
+            if action_type is not None and _value(raw, 'action_type') != action_type:
+                continue
+            listed.append(dump_third_party_schedule(row))
+        return listed
+
+    async def get_schedule(self, context: TenantContext, schedule_uuid: str) -> dict[str, typing.Any] | None:
+        try:
+            return await self.require_visible_schedule(context, schedule_uuid)
+        except WorkspaceNotFoundError:
+            return None
 
     async def preview_schedule(
         self,

@@ -144,22 +144,22 @@ _BINDINGS = (
         False,
         _PLUGIN,
     ),
-    ('schedule.list', 'schedule_service', 'schedule', 'ScheduleService', 'list_schedules', 'RESOURCE_VIEW', False),
+    ('schedule.list', 'schedule_service', 'schedule', 'ScheduleService', 'list_schedules', 'SCHEDULE_VIEW', False),
     (
         'schedule.get',
         'schedule_service',
         'schedule',
         'ScheduleService',
         'get_schedule',
-        'RESOURCE_VIEW',
+        'SCHEDULE_VIEW',
         False,
         _RESOURCE,
     ),
     ('schedule.preview', 'schedule_service', 'schedule', 'ScheduleService', 'preview_schedule', 'SCHEDULE_VIEW', False),
     ('schedule.create', 'schedule_service', 'schedule', 'ScheduleService', 'create_schedule', 'SCHEDULE_MANAGE', True),
     ('schedule.update', 'schedule_service', 'schedule', 'ScheduleService', 'update_schedule', 'RESOURCE_MANAGE', True),
-    ('schedule.pause', 'schedule_service', 'schedule', 'ScheduleService', 'pause_schedule', 'RESOURCE_MANAGE', True),
-    ('schedule.resume', 'schedule_service', 'schedule', 'ScheduleService', 'resume_schedule', 'RESOURCE_MANAGE', True),
+    ('schedule.pause', 'schedule_service', 'schedule', 'ScheduleService', 'pause_schedule', 'SCHEDULE_MANAGE', True),
+    ('schedule.resume', 'schedule_service', 'schedule', 'ScheduleService', 'resume_schedule', 'SCHEDULE_MANAGE', True),
     (
         'schedule.archive',
         'schedule_service',
@@ -169,7 +169,7 @@ _BINDINGS = (
         'RESOURCE_MANAGE',
         True,
     ),
-    ('schedule.delete', 'schedule_service', 'schedule', 'ScheduleService', 'delete_schedule', 'RESOURCE_MANAGE', True),
+    ('schedule.delete', 'schedule_service', 'schedule', 'ScheduleService', 'delete_schedule', 'SCHEDULE_MANAGE', True),
     (
         'schedule.trigger',
         'schedule_service',
@@ -179,7 +179,7 @@ _BINDINGS = (
         'RESOURCE_MANAGE',
         True,
     ),
-    ('schedule.runs', 'schedule_service', 'schedule', 'ScheduleService', 'list_runs', 'RESOURCE_VIEW', False),
+    ('schedule.runs', 'schedule_service', 'schedule', 'ScheduleService', 'list_runs', 'SCHEDULE_VIEW', False),
     ('schedule.run_cancel', 'schedule_service', 'schedule', 'ScheduleService', 'cancel_run', 'RESOURCE_MANAGE', True),
     (
         'monitoring.session.reset',
@@ -1707,6 +1707,7 @@ def _special_operations():
 
     account = frozenset({PrincipalType.ACCOUNT})
     members = frozenset({PrincipalType.ACCOUNT, PrincipalType.API_KEY})
+
     class BotMeInput(Input):
         bot_uuid: str | None = Field(default=None, min_length=1)
 

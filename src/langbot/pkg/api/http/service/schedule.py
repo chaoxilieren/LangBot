@@ -273,6 +273,16 @@ class ScheduleService:
         action_type: str | None = None,
         include_archived: bool = False,
     ) -> list[dict]:
+        if self._is_bot_credential(context):
+            from .bot_third_party_schedule import BotThirdPartyScheduleService
+
+            return await BotThirdPartyScheduleService(self.ap).list_schedules(
+                context,
+                status=status,
+                owner_type=owner_type,
+                action_type=action_type,
+                include_archived=include_archived,
+            )
         workspace_uuid = require_workspace_uuid(context)
         rows = await self.repository.list_tasks(workspace_uuid, include_archived=include_archived)
         return [
@@ -283,14 +293,18 @@ class ScheduleService:
             and (action_type is None or _value(row, 'action_type') == action_type)
         ]
 
-    async def get_schedule(self, context: TenantContext, schedule_uuid: str) -> dict | None:
-        row = await self.repository.get_task(require_workspace_uuid(context), schedule_uuid)
-        return _dump(row) if row is not None else None
-
     @staticmethod
     def _is_bot_credential(context: TenantContext) -> bool:
         principal = getattr(context, 'principal', None)
         return getattr(principal, 'principal_type', None) is PrincipalType.BOT_CREDENTIAL
+
+    async def get_schedule(self, context: TenantContext, schedule_uuid: str) -> dict | None:
+        if self._is_bot_credential(context):
+            from .bot_third_party_schedule import BotThirdPartyScheduleService
+
+            return await BotThirdPartyScheduleService(self.ap).get_schedule(context, schedule_uuid)
+        row = await self.repository.get_task(require_workspace_uuid(context), schedule_uuid)
+        return _dump(row) if row is not None else None
 
     async def create_schedule(self, context: TenantContext, schedule_data: dict) -> dict:
         if self._is_bot_credential(context):
@@ -599,19 +613,42 @@ class ScheduleService:
         return await self.preview_schedule(context, data, count)
 
     async def pause_schedule(self, context: TenantContext, schedule_uuid: str) -> dict | None:
+        third_party = self._is_bot_credential(context)
+        if third_party:
+            from .bot_third_party_schedule import BotThirdPartyScheduleService, dump_third_party_schedule
+
+            await BotThirdPartyScheduleService(self.ap).require_visible_schedule(context, schedule_uuid)
         workspace_uuid = require_workspace_uuid(context)
         row = await self.repository.pause_task(workspace_uuid, schedule_uuid)
         if row is not None:
             await self._audit(workspace_uuid, 'pause', schedule_uuid)
             schedule_usage.task_changed(self.ap, context, workspace_uuid, 'pause', row)
-        return _dump(row) if row is not None else None
+        dumped = _dump(row) if row is not None else None
+        if third_party:
+            if dumped is None:
+                from ....workspace.errors import WorkspaceNotFoundError
+
+                raise WorkspaceNotFoundError('Resource not found')
+            return dump_third_party_schedule(dumped)
+        return dumped
 
     async def resume_schedule(
         self, context: TenantContext, schedule_uuid: str, run_at: dt.datetime | None = None
     ) -> dict | None:
+        third_party = self._is_bot_credential(context)
+        if third_party:
+            from .bot_third_party_schedule import BotThirdPartyScheduleService
+
+            service = BotThirdPartyScheduleService(self.ap)
+            service.reject_resume_run_at(run_at)
+            await service.require_visible_schedule(context, schedule_uuid)
         workspace_uuid = require_workspace_uuid(context)
         existing = await self.repository.get_task(workspace_uuid, schedule_uuid)
         if existing is None:
+            if third_party:
+                from ....workspace.errors import WorkspaceNotFoundError
+
+                raise WorkspaceNotFoundError('Resource not found')
             return None
         if _value(existing, 'status') == 'archived':
             raise ValueError('archived schedules cannot be resumed')
@@ -642,7 +679,16 @@ class ScheduleService:
         if row is not None:
             await self._audit(workspace_uuid, 'resume', schedule_uuid)
             schedule_usage.task_changed(self.ap, context, workspace_uuid, 'resume', row)
-        return _dump(row) if row is not None else None
+        dumped = _dump(row) if row is not None else None
+        if third_party:
+            if dumped is None:
+                from ....workspace.errors import WorkspaceNotFoundError
+
+                raise WorkspaceNotFoundError('Resource not found')
+            from .bot_third_party_schedule import dump_third_party_schedule
+
+            return dump_third_party_schedule(dumped)
+        return dumped
 
     async def archive_schedule(self, context: TenantContext, schedule_uuid: str) -> dict | None:
         workspace_uuid = require_workspace_uuid(context)
@@ -653,12 +699,21 @@ class ScheduleService:
         return _dump(row) if row is not None else None
 
     async def delete_schedule(self, context: TenantContext, schedule_uuid: str) -> bool:
+        third_party = self._is_bot_credential(context)
+        if third_party:
+            from .bot_third_party_schedule import BotThirdPartyScheduleService
+
+            await BotThirdPartyScheduleService(self.ap).require_visible_schedule(context, schedule_uuid)
         workspace_uuid = require_workspace_uuid(context)
         existing = await self.repository.get_task(workspace_uuid, schedule_uuid)
         deleted = await self.repository.delete_task(workspace_uuid, schedule_uuid)
         if deleted:
             await self._audit(workspace_uuid, 'delete', schedule_uuid)
             schedule_usage.task_changed(self.ap, context, workspace_uuid, 'delete', existing)
+        if third_party and not deleted:
+            from ....workspace.errors import WorkspaceNotFoundError
+
+            raise WorkspaceNotFoundError('Resource not found')
         return deleted
 
     async def preview_schedule(self, context: TenantContext, schedule_data: dict, count: int = 5) -> dict:
@@ -744,6 +799,12 @@ class ScheduleService:
         return _dump(run) if run is not None else None
 
     async def list_runs(self, context: TenantContext, schedule_uuid: str, limit: int = 50) -> list[dict]:
+        if self._is_bot_credential(context):
+            from .bot_third_party_schedule import BotThirdPartyScheduleService
+
+            service = BotThirdPartyScheduleService(self.ap)
+            limit = service.require_run_limit(limit)
+            await service.require_visible_schedule(context, schedule_uuid)
         method = getattr(self.repository, 'list_runs', None)
         if not callable(method):
             return []

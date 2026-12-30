@@ -28,7 +28,18 @@ BOT_CREDENTIAL_PERMISSIONS = frozenset(
     }
 )
 BOT_CREDENTIAL_OPERATIONS = frozenset(
-    {'bot.me', 'bot.session_candidates', 'schedule.preview', 'schedule.create'}
+    {
+        'bot.me',
+        'bot.session_candidates',
+        'schedule.preview',
+        'schedule.create',
+        'schedule.list',
+        'schedule.get',
+        'schedule.pause',
+        'schedule.resume',
+        'schedule.delete',
+        'schedule.runs',
+    }
 )
 
 

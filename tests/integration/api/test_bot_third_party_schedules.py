@@ -24,6 +24,7 @@ from langbot.pkg.api.http.service.schedule import ScheduleService
 from langbot.pkg.api.http.service.user import UserService
 from langbot.pkg.entity.persistence.bot import Bot
 from langbot.pkg.entity.persistence.monitoring import MonitoringSession
+from langbot.pkg.entity.persistence.schedule import ScheduledTaskRun
 from langbot.pkg.persistence.mgr import PersistenceManager
 from langbot.pkg.utils import constants
 from langbot.pkg.workspace.collaboration import WorkspaceCollaborationService
@@ -510,3 +511,228 @@ async def test_created_task_is_third_party_owned_not_console_task(schedule_app):
     assert rows[console_uuid]['owner_type'] == 'user'
     assert rows[third_party_uuid]['owner_type'] == 'bot'
     assert rows[third_party_uuid]['owner_ref'] == BOT_A
+
+
+async def _op(app, secret: str, operation: str, body: dict | None = None):
+    response = await app.client.post(
+        f'/api/v1/operations/{operation}',
+        headers=_credential_headers(secret),
+        json=body or {},
+    )
+    return await _json(response)
+
+
+async def _create_third_party(app, secret: str, **overrides) -> str:
+    status, payload = await _op(app, secret, 'schedule.create', _create_payload(**overrides))
+    assert status == 200, payload
+    return payload['data']['uuid']
+
+
+async def _create_console_task(app) -> str:
+    created = await app.client.post(
+        '/api/v1/schedules',
+        headers=app.admin,
+        json={
+            'name': 'console-task',
+            'schedule_type': 'interval',
+            'interval_seconds': 86400,
+            'action_spec': {
+                'type': 'bot_message',
+                'bot_uuid': BOT_A,
+                'target': {'target_type': 'group', 'target_id': GROUP_ID},
+                'message_chain': [{'type': 'Plain', 'text': 'console'}],
+            },
+        },
+    )
+    assert created.status_code == 200
+    return (await created.get_json())['data']['uuid']
+
+
+async def _insert_runs(app, schedule_uuid: str, count: int) -> None:
+    now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+    async with app.persistence.tenant_scope(app.workspace_uuid):
+        for index in range(count):
+            await app.persistence.execute_async(
+                sa.insert(ScheduledTaskRun).values(
+                    workspace_uuid=app.workspace_uuid,
+                    task_uuid=schedule_uuid,
+                    occurrence_key=f'run-{index}',
+                    trigger_source='schedule',
+                    scheduled_for=now + datetime.timedelta(seconds=index),
+                    status='completed',
+                    created_at=now + datetime.timedelta(seconds=index),
+                )
+            )
+
+
+async def test_list_returns_only_this_bot_third_party_tasks_without_pagination(schedule_app):
+    secret = await _prepare_allowed_group(schedule_app)
+    first = await _create_third_party(schedule_app, secret, name='任务一')
+    second = await _create_third_party(schedule_app, secret, name='任务二')
+    console_uuid = await _create_console_task(schedule_app)
+
+    status, payload = await _op(schedule_app, secret, 'schedule.list')
+    assert status == 200
+    assert payload['code'] == 0
+    listed = payload['data']
+    assert isinstance(listed, list)
+    uuids = {row['uuid'] for row in listed}
+    assert uuids == {first, second}
+    assert console_uuid not in uuids
+    assert all(row['owner_type'] == 'bot' and row['owner_ref'] == BOT_A for row in listed)
+
+
+async def test_detail_shows_config_status_and_pause_reason(schedule_app):
+    secret = await _prepare_allowed_group(schedule_app)
+    schedule_uuid = await _create_third_party(schedule_app, secret)
+
+    status, payload = await _op(schedule_app, secret, 'schedule.get', {'schedule_uuid': schedule_uuid})
+    assert status == 200
+    detail = payload['data']
+    assert detail['uuid'] == schedule_uuid
+    assert detail['name'] == '每日早报'
+    assert detail['status'] == 'active'
+    assert detail['pause_reason'] is None
+    assert detail['action_spec']['target'] == {'target_type': 'group', 'target_id': GROUP_ID}
+
+    paused = await _op(schedule_app, secret, 'schedule.pause', {'schedule_uuid': schedule_uuid})
+    assert paused[0] == 200
+    status, payload = await _op(schedule_app, secret, 'schedule.get', {'schedule_uuid': schedule_uuid})
+    assert status == 200
+    assert payload['data']['status'] == 'paused'
+    assert payload['data']['pause_reason'] == 'manual'
+
+
+async def test_third_party_can_pause_resume_and_delete_visible_task(schedule_app):
+    secret = await _prepare_allowed_group(schedule_app)
+    schedule_uuid = await _create_third_party(schedule_app, secret)
+
+    status, payload = await _op(schedule_app, secret, 'schedule.pause', {'schedule_uuid': schedule_uuid})
+    assert status == 200
+    assert payload['data']['status'] == 'paused'
+
+    status, payload = await _op(schedule_app, secret, 'schedule.resume', {'schedule_uuid': schedule_uuid})
+    assert status == 200
+    assert payload['data']['status'] == 'active'
+    assert payload['data']['pause_reason'] is None
+
+    status, payload = await _op(schedule_app, secret, 'schedule.delete', {'schedule_uuid': schedule_uuid})
+    assert status == 200
+    assert payload['data'] is True
+
+
+async def test_console_task_is_missing_and_cannot_be_paused_or_deleted(schedule_app):
+    secret = await _prepare_allowed_group(schedule_app)
+    console_uuid = await _create_console_task(schedule_app)
+
+    for operation, body in (
+        ('schedule.get', {'schedule_uuid': console_uuid}),
+        ('schedule.pause', {'schedule_uuid': console_uuid}),
+        ('schedule.delete', {'schedule_uuid': console_uuid}),
+        ('schedule.runs', {'schedule_uuid': console_uuid}),
+    ):
+        status, payload = await _op(schedule_app, secret, operation, body)
+        assert status == 404, (operation, payload)
+        assert payload['code'] == 'resource_not_found'
+
+    listed = await schedule_app.client.get(f'/api/v1/schedules/{console_uuid}', headers=schedule_app.admin)
+    assert listed.status_code == 200
+    assert (await listed.get_json())['data']['uuid'] == console_uuid
+
+
+async def test_second_credential_on_same_bot_can_manage_third_party_tasks(schedule_app):
+    first = await _prepare_allowed_group(schedule_app)
+    schedule_uuid = await _create_third_party(schedule_app, first, name='共享任务')
+    second = await _issue_secret(schedule_app, BOT_A, 'rotated')
+
+    status, payload = await _op(schedule_app, second, 'schedule.list')
+    assert status == 200
+    assert schedule_uuid in {row['uuid'] for row in payload['data']}
+
+    status, payload = await _op(schedule_app, second, 'schedule.pause', {'schedule_uuid': schedule_uuid})
+    assert status == 200
+    assert payload['data']['status'] == 'paused'
+
+    other_bot = await _issue_secret(schedule_app, BOT_B, 'other-bot')
+    status, payload = await _op(schedule_app, other_bot, 'schedule.get', {'schedule_uuid': schedule_uuid})
+    assert status == 404
+    assert payload['code'] == 'resource_not_found'
+
+
+async def test_runs_default_to_fifty_and_cap_at_two_hundred(schedule_app):
+    secret = await _prepare_allowed_group(schedule_app)
+    schedule_uuid = await _create_third_party(schedule_app, secret)
+    await _insert_runs(schedule_app, schedule_uuid, 60)
+
+    status, payload = await _op(schedule_app, secret, 'schedule.runs', {'schedule_uuid': schedule_uuid})
+    assert status == 200
+    assert len(payload['data']) == 50
+
+    status, payload = await _op(schedule_app, secret, 'schedule.runs', {'schedule_uuid': schedule_uuid, 'limit': 200})
+    assert status == 200
+    assert len(payload['data']) == 60
+
+    status, payload = await _op(schedule_app, secret, 'schedule.runs', {'schedule_uuid': schedule_uuid, 'limit': 201})
+    assert status == 400
+    assert payload['code'] == 'invalid_input'
+
+
+async def test_deleted_task_detail_and_runs_are_unreadable(schedule_app):
+    secret = await _prepare_allowed_group(schedule_app)
+    schedule_uuid = await _create_third_party(schedule_app, secret)
+    await _insert_runs(schedule_app, schedule_uuid, 2)
+
+    status, payload = await _op(schedule_app, secret, 'schedule.delete', {'schedule_uuid': schedule_uuid})
+    assert status == 200
+
+    for operation in ('schedule.get', 'schedule.runs'):
+        status, payload = await _op(schedule_app, secret, operation, {'schedule_uuid': schedule_uuid})
+        assert status == 404, (operation, payload)
+        assert payload['code'] == 'resource_not_found'
+
+
+async def test_update_and_trigger_are_unavailable_to_third_party(schedule_app):
+    secret = await _prepare_allowed_group(schedule_app)
+    schedule_uuid = await _create_third_party(schedule_app, secret)
+
+    for operation, body in (
+        ('schedule.update', {'schedule_uuid': schedule_uuid, 'schedule_data': {'name': '改名'}}),
+        ('schedule.trigger', {'schedule_uuid': schedule_uuid}),
+    ):
+        status, payload = await _op(schedule_app, secret, operation, body)
+        assert status == 403, (operation, payload)
+        assert payload['code'] == 'permission_denied'
+
+    paused = await _op(schedule_app, secret, 'schedule.pause', {'schedule_uuid': schedule_uuid})
+    assert paused[0] == 200
+    run_at = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=3)).replace(
+        microsecond=0, tzinfo=None
+    )
+    status, payload = await _op(
+        schedule_app,
+        secret,
+        'schedule.resume',
+        {'schedule_uuid': schedule_uuid, 'run_at': run_at.isoformat()},
+    )
+    assert status == 400
+    assert payload['code'] == 'invalid_input'
+
+    status, payload = await _op(schedule_app, secret, 'schedule.get', {'schedule_uuid': schedule_uuid})
+    assert status == 200
+    assert payload['data']['name'] == '每日早报'
+    assert payload['data']['status'] == 'paused'
+
+
+async def test_unknown_third_party_task_is_not_found(schedule_app):
+    secret = await _prepare_allowed_group(schedule_app)
+    missing = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    for operation, body in (
+        ('schedule.get', {'schedule_uuid': missing}),
+        ('schedule.pause', {'schedule_uuid': missing}),
+        ('schedule.resume', {'schedule_uuid': missing}),
+        ('schedule.delete', {'schedule_uuid': missing}),
+        ('schedule.runs', {'schedule_uuid': missing}),
+    ):
+        status, payload = await _op(schedule_app, secret, operation, body)
+        assert status == 404, (operation, payload)
+        assert payload['code'] == 'resource_not_found'

@@ -2257,12 +2257,12 @@ class ScheduleDomain:
         return cast(OperationResult[bool], await self._workspace.call('schedule.delete', **arguments))
 
     async def get(self, *, schedule_uuid: str) -> OperationResult[Union[dict[str, JSONValue], None]]:
-        'schedule.get: Return the full definition and current lifecycle state for a schedule. Prerequisites: Call schedule.list to obtain schedule_uuid.\nParameters (Python -> wire): schedule_uuid -> schedule_uuid.'
+        'schedule.get: Return the full definition and current lifecycle state for a schedule. Prerequisites: Call schedule.list to obtain schedule_uuid. A bot credential can only read a third-party task owned by the bound bot, including pause_reason when paused.\nParameters (Python -> wire): schedule_uuid -> schedule_uuid.'
         arguments: ScheduleGetArguments = {'schedule_uuid': schedule_uuid}
         return cast(OperationResult[Union[dict[str, JSONValue], None]], await self._workspace.call('schedule.get', **arguments))
 
     async def list(self, *, action_type: Union[str, None] = None, include_archived: bool = False, owner_type: Union[str, None] = None, status: Union[str, None] = None) -> OperationResult[builtins.list[dict[str, JSONValue]]]:
-        'schedule.list: List tenant-scoped schedules, optionally filtered by status, owner type or action type. Archived tasks are hidden unless include_archived is true.\nParameters (Python -> wire): action_type -> action_type, include_archived -> include_archived, owner_type -> owner_type, status -> status.'
+        'schedule.list: List tenant-scoped schedules, optionally filtered by status, owner type or action type. Archived tasks are hidden unless include_archived is true. A bot credential only sees third-party tasks owned by the bound bot, without pagination.\nParameters (Python -> wire): action_type -> action_type, include_archived -> include_archived, owner_type -> owner_type, status -> status.'
         arguments: ScheduleListArguments = {'action_type': action_type, 'include_archived': include_archived, 'owner_type': owner_type, 'status': status}
         return cast(OperationResult[builtins.list[dict[str, JSONValue]]], await self._workspace.call('schedule.list', **arguments))
 
@@ -2287,7 +2287,7 @@ class ScheduleDomain:
         return cast(OperationResult[Union[dict[str, JSONValue], None]], await self._workspace.call('schedule.run_cancel', **arguments))
 
     async def runs(self, *, limit: int = 50, schedule_uuid: str) -> OperationResult[builtins.list[dict[str, JSONValue]]]:
-        'schedule.runs: Return bounded execution history and error buckets for a task. Prerequisites: Call schedule.list to obtain schedule_uuid.\nParameters (Python -> wire): limit -> limit, schedule_uuid -> schedule_uuid.'
+        'schedule.runs: Return bounded execution history and error buckets for a task. Prerequisites: Call schedule.list to obtain schedule_uuid. A bot credential defaults to 50 records and may request at most 200; missing or console tasks return not found.\nParameters (Python -> wire): limit -> limit, schedule_uuid -> schedule_uuid.'
         arguments: ScheduleRunsArguments = {'limit': limit, 'schedule_uuid': schedule_uuid}
         return cast(OperationResult[builtins.list[dict[str, JSONValue]]], await self._workspace.call('schedule.runs', **arguments))
 
