@@ -79,6 +79,7 @@ class AuthType(enum.Enum):
     USER_TOKEN = 'user-token'
     API_KEY = 'api-key'
     USER_TOKEN_OR_API_KEY = 'user-token-or-api-key'
+    USER_TOKEN_API_KEY_OR_BOT_CREDENTIAL = 'user-token-api-key-or-bot-credential'
 
 
 _SUPPORT_ADMIN_DENIED_PERMISSIONS = frozenset(
@@ -200,58 +201,82 @@ class RouterGroup(abc.ABC):
                     except Exception as e:
                         return await self._localized_auth_error_response(e)
 
-                elif auth_type == AuthType.USER_TOKEN_OR_API_KEY:
-                    token = quart.request.headers.get('Authorization', '').replace('Bearer ', '')
-                    if token and self._is_support_admin_token(token):
+                elif auth_type in {
+                    AuthType.USER_TOKEN_OR_API_KEY,
+                    AuthType.USER_TOKEN_API_KEY_OR_BOT_CREDENTIAL,
+                }:
+                    bot_credential = quart.request.headers.get('X-Bot-Credential', '')
+                    authorization = quart.request.headers.get('Authorization', '')
+                    bearer = authorization[7:] if authorization.startswith('Bearer ') else ''
+                    if auth_type == AuthType.USER_TOKEN_API_KEY_OR_BOT_CREDENTIAL and (
+                        bot_credential or bearer.startswith('lbkc_')
+                    ):
+                        secret = bot_credential or bearer
                         try:
-                            request_context = await self._authenticate_support_admin(token, auth_type)
-                            if request_context is None:
-                                raise AuthenticationDeniedError('Invalid support admin token')
-                            self._require_support_admin_route_allowed(rule, f, permission)
-                            if permission is not None:
-                                require_permission(request_context, permission)
-                            self._inject_handler_context(f, kwargs, None, request_context)
-                        except Exception as e:
-                            return await self._localized_auth_error_response(e)
-                    # Try API key first (check X-API-Key header)
-                    elif api_key := quart.request.headers.get('X-API-Key', ''):
-                        # API key authentication
-                        try:
-                            request_context = await self._authenticate_api_key(api_key, auth_type)
+                            request_context = await self._authenticate_bot_credential(secret, auth_type)
                             if permission is not None:
                                 require_permission(request_context, permission)
                             self._inject_handler_context(f, kwargs, None, request_context)
                         except Exception as e:
                             return await self._localized_auth_error_response(e)
                     else:
-                        # Try user token authentication (Authorization header)
-                        if not token:
-                            return self.http_status(
-                                401, -1, 'No valid authentication provided (user token or API key required)'
-                            )
-
-                        try:
-                            account, user_email = await self._authenticate_account(token)
-                            request_context = await self._resolve_account_context(account, auth_type)
-                            if permission is not None:
-                                if request_context is None:
-                                    raise AuthorizationError('Workspace authorization is unavailable')
-                                require_permission(request_context, permission)
-                            self._inject_handler_context(f, kwargs, user_email, request_context)
-                        except (AuthorizationError, WorkspaceNotFoundError, MembershipPermissionError) as e:
-                            # Authentication succeeded and authorization was
-                            # evaluated. Do not reinterpret a denied user token
-                            # as an API key, which would mask the stable 403/404.
-                            return await self._localized_auth_error_response(e)
-                        except Exception:
-                            # If user token fails, maybe it's an API key in Authorization header
+                        token = authorization.replace('Bearer ', '')
+                        if token and self._is_support_admin_token(token):
                             try:
-                                request_context = await self._authenticate_api_key(token, auth_type)
+                                request_context = await self._authenticate_support_admin(token, auth_type)
+                                if request_context is None:
+                                    raise AuthenticationDeniedError('Invalid support admin token')
+                                self._require_support_admin_route_allowed(rule, f, permission)
                                 if permission is not None:
                                     require_permission(request_context, permission)
                                 self._inject_handler_context(f, kwargs, None, request_context)
                             except Exception as e:
                                 return await self._localized_auth_error_response(e)
+                        # Try API key first (check X-API-Key header)
+                        elif api_key := quart.request.headers.get('X-API-Key', ''):
+                            # API key authentication
+                            try:
+                                request_context = await self._authenticate_api_key(api_key, auth_type)
+                                if permission is not None:
+                                    require_permission(request_context, permission)
+                                self._inject_handler_context(f, kwargs, None, request_context)
+                            except Exception as e:
+                                return await self._localized_auth_error_response(e)
+                        else:
+                            # Try user token authentication (Authorization header)
+                            if not token:
+                                if auth_type == AuthType.USER_TOKEN_API_KEY_OR_BOT_CREDENTIAL:
+                                    return self.http_status(
+                                        401,
+                                        'invalid_authentication',
+                                        'Invalid authentication credentials',
+                                    )
+                                return self.http_status(
+                                    401, -1, 'No valid authentication provided (user token or API key required)'
+                                )
+
+                            try:
+                                account, user_email = await self._authenticate_account(token)
+                                request_context = await self._resolve_account_context(account, auth_type)
+                                if permission is not None:
+                                    if request_context is None:
+                                        raise AuthorizationError('Workspace authorization is unavailable')
+                                    require_permission(request_context, permission)
+                                self._inject_handler_context(f, kwargs, user_email, request_context)
+                            except (AuthorizationError, WorkspaceNotFoundError, MembershipPermissionError) as e:
+                                # Authentication succeeded and authorization was
+                                # evaluated. Do not reinterpret a denied user token
+                                # as an API key, which would mask the stable 403/404.
+                                return await self._localized_auth_error_response(e)
+                            except Exception:
+                                # If user token fails, maybe it's an API key in Authorization header
+                                try:
+                                    request_context = await self._authenticate_api_key(token, auth_type)
+                                    if permission is not None:
+                                        require_permission(request_context, permission)
+                                    self._inject_handler_context(f, kwargs, None, request_context)
+                                except Exception as e:
+                                    return await self._localized_auth_error_response(e)
 
                 quart.g.request_context = request_context
                 from langbot_plugin.utils.log import workspace_id
@@ -644,6 +669,40 @@ class RouterGroup(abc.ABC):
         )
         quart.g.request_context = request_context
         quart.g.workspace_membership = access.membership
+        return request_context
+
+    async def _authenticate_bot_credential(self, secret: str, auth_type: AuthType) -> RequestContext:
+        authenticator = getattr(getattr(self.ap, 'bot_credential_service', None), 'authenticate_bot_credential', None)
+        if not callable(authenticator):
+            raise AuthenticationDeniedError('Invalid bot credential')
+        authenticated = authenticator(secret)
+        identity = await authenticated if inspect.isawaitable(authenticated) else authenticated
+        if identity is None:
+            raise AuthenticationDeniedError('Invalid bot credential')
+        entitlement_revision = await self._resolve_entitlement_revision(
+            identity.instance_uuid,
+            identity.workspace_uuid,
+        )
+        request_context = RequestContext(
+            instance_uuid=identity.instance_uuid,
+            placement_generation=identity.placement_generation,
+            request_id=self.request_id(),
+            auth_type=auth_type.value,
+            principal=PrincipalContext(
+                principal_type=PrincipalType.BOT_CREDENTIAL,
+                bot_credential_uuid=identity.credential_uuid,
+                bot_uuid=identity.bot_uuid,
+            ),
+            workspace=WorkspaceContext(
+                workspace_uuid=identity.workspace_uuid,
+                membership_uuid=None,
+                role=None,
+                permissions=identity.permissions,
+            ),
+            entitlement_revision=entitlement_revision,
+            allowed_operation_ids=identity.allowed_operation_ids,
+        )
+        quart.g.request_context = request_context
         return request_context
 
     async def _authenticate_api_key(self, api_key: str, auth_type: AuthType) -> RequestContext:

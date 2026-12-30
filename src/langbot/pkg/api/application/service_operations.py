@@ -1707,7 +1707,21 @@ def _special_operations():
 
     account = frozenset({PrincipalType.ACCOUNT})
     members = frozenset({PrincipalType.ACCOUNT, PrincipalType.API_KEY})
+    class BotMeInput(Input):
+        bot_uuid: str | None = Field(default=None, min_length=1)
+
+    async def _bot_me(ap, context, payload):
+        return await ap.bot_credential_service.get_bound_bot_identity(context, payload.bot_uuid)
+
     result = [
+        Operation(
+            'bot.me',
+            Permission.SCHEDULE_VIEW,
+            _bot_me,
+            BotMeInput,
+            dict,
+            principals=frozenset({PrincipalType.BOT_CREDENTIAL}),
+        ),
         Operation(
             'bot.push_webhook.list',
             Permission.RESOURCE_VIEW,

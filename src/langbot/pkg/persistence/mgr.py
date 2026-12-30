@@ -27,6 +27,8 @@ from .tenant_uow import (
     ActivePersistenceScope,
     ActiveScopedTransaction,
     API_KEY_DISCOVERY_POLICY_NAME,
+    BOT_CREDENTIAL_DISCOVERY_POLICY_NAME,
+    BOT_CREDENTIAL_HASH_SETTING,
     ACCOUNT_DISCOVERY_POLICY_NAME,
     INSTANCE_DISCOVERY_POLICY_NAME,
     INVITATION_DISCOVERY_POLICY_NAME,
@@ -67,6 +69,7 @@ _ALEMBIC_TENANT_TABLES = {
     'agents',
     'bots',
     'bot_admins',
+    'bot_credentials',
     'session_push_webhooks',
     'binary_storages',
     'content_objects',
@@ -1547,6 +1550,15 @@ class PersistenceManager:
             ),
             'check_expression': None,
         }
+        policies['bot_credentials'][BOT_CREDENTIAL_DISCOVERY_POLICY_NAME] = {
+            'command': 'r',
+            'using_expression': (
+                f'(((key_hash)::text = {setting(BOT_CREDENTIAL_HASH_SETTING)}) '
+                "AND ((status)::text = 'active'::text) "
+                'AND ((expires_at IS NULL) OR (expires_at > CURRENT_TIMESTAMP)))'
+            ),
+            'check_expression': None,
+        }
         policies['workspace_invitations'][INVITATION_DISCOVERY_POLICY_NAME] = {
             'command': 'r',
             'using_expression': f'((token_hash)::text = {setting("langbot.invitation_hash")})',
@@ -1790,6 +1802,9 @@ class PersistenceManager:
 
     def api_key_discovery_uow(self, key_hash: str) -> TenantUnitOfWork:
         return self._scoped_uow(PersistenceScope.api_key(key_hash))
+
+    def bot_credential_discovery_uow(self, key_hash: str) -> TenantUnitOfWork:
+        return self._scoped_uow(PersistenceScope.bot_credential(key_hash))
 
     def invitation_discovery_uow(self, invitation_hash: str) -> TenantUnitOfWork:
         return self._scoped_uow(PersistenceScope.invitation(invitation_hash))

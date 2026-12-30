@@ -121,7 +121,7 @@ class OperationsRouterGroup(group.RouterGroup):
             except ApplicationAPIException as exc:
                 return self._error(exc.error)
 
-        @self.route('/<operation_id>', methods=['POST'], auth_type=group.AuthType.USER_TOKEN_OR_API_KEY)
+        @self.route('/<operation_id>', methods=['POST'], auth_type=group.AuthType.USER_TOKEN_API_KEY_OR_BOT_CREDENTIAL)
         async def execute(operation_id: str, request_context: RequestContext):
             try:
                 # Preserve the unknown-operation response before parsing the body.
@@ -131,7 +131,9 @@ class OperationsRouterGroup(group.RouterGroup):
             except ApplicationAPIException as exc:
                 return self._error(exc.error)
 
-        @self.route('/<operation_id>/stream', methods=['POST'], auth_type=group.AuthType.USER_TOKEN_OR_API_KEY)
+        @self.route(
+            '/<operation_id>/stream', methods=['POST'], auth_type=group.AuthType.USER_TOKEN_API_KEY_OR_BOT_CREDENTIAL
+        )
         async def stream(operation_id: str, request_context: RequestContext):
             try:
                 self.ap.application_api.operation(operation_id, streaming=True)

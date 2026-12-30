@@ -111,6 +111,7 @@ class ApplicationAPI:
             PrincipalType.SUPPORT_ADMIN,
             PrincipalType.PROCESSOR,
             PrincipalType.PLUGIN,
+            PrincipalType.BOT_CREDENTIAL,
         }:
             raise AuthenticationDeniedError('This principal cannot invoke Workspace management operations')
         # Preserve the documented denial when multiple access checks would fail.
@@ -118,6 +119,8 @@ class ApplicationAPI:
         if permission_first:
             require_permission(context, spec.permission)
         if spec.principals is not None and context.principal.principal_type not in spec.principals:
+            if context.principal.principal_type == PrincipalType.BOT_CREDENTIAL:
+                raise PermissionDeniedError(spec.operation_id)
             raise AuthenticationDeniedError('This operation requires a different principal')
         if (
             context.principal.principal_type in {PrincipalType.PROCESSOR, PrincipalType.PLUGIN}
@@ -241,6 +244,7 @@ class ApplicationAPI:
                 PrincipalType.SUPPORT_ADMIN,
                 PrincipalType.PROCESSOR,
                 PrincipalType.PLUGIN,
+                PrincipalType.BOT_CREDENTIAL,
             }
         ):
             return
@@ -249,6 +253,8 @@ class ApplicationAPI:
             if context.principal.principal_type == PrincipalType.PLUGIN
             else context.principal.api_key_uuid
             if context.principal.principal_type == PrincipalType.API_KEY
+            else context.principal.bot_credential_uuid
+            if context.principal.principal_type == PrincipalType.BOT_CREDENTIAL
             else context.principal.actor_account_uuid
             if context.principal.principal_type == PrincipalType.SUPPORT_ADMIN
             else context.principal.processor_uuid

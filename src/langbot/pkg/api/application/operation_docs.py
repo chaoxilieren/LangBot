@@ -441,6 +441,14 @@ OPERATION_DOCS: dict[str, OperationDoc] = {
         risk='read',
         exposure='all',
     ),
+    'bot.me': OperationDoc(
+        domain='bot',
+        label={'zh_Hans': '当前机器人身份', 'en_US': 'Current Bot Identity'},
+        summary='Return the bot bound to the current bot credential.',
+        description='Confirm the uuid, name, adapter and enabled flag of the bot bound to this credential. The response never includes a WeChat ID. Optional bot_uuid must match the bound bot.',
+        risk='read',
+        exposure='none',
+    ),
     'bot.list': OperationDoc(
         domain='bot',
         label={'zh_Hans': '机器人列表', 'en_US': 'List Bots'},

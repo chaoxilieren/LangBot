@@ -221,6 +221,8 @@ class Application:
 
     bot_service: bot_service.BotService = None
 
+    bot_credential_service = None
+
     knowledge_service: knowledge_service.KnowledgeService = None
 
     mcp_service: mcp_service.MCPService = None

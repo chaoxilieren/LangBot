@@ -21,6 +21,7 @@ class PrincipalType(enum.StrEnum):
     PUBLIC_BOT = 'public_bot'
     PROCESSOR = 'processor'
     PLUGIN = 'plugin'
+    BOT_CREDENTIAL = 'bot_credential'
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -31,6 +32,8 @@ class PrincipalContext:
     account_uuid: str | None = None
     actor_account_uuid: str | None = None
     api_key_uuid: str | None = None
+    bot_credential_uuid: str | None = None
+    bot_uuid: str | None = None
     support_session_id: str | None = None
     processor_kind: str | None = None
     processor_uuid: str | None = None

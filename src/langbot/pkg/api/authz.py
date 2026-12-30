@@ -28,6 +28,8 @@ class Permission(enum.StrEnum):
     RUNTIME_OPERATE = 'runtime.operate'
     PROVIDER_SECRET_MANAGE = 'provider_secret.manage'
     API_KEY_MANAGE = 'api_key.manage'
+    SCHEDULE_VIEW = 'schedule.view'
+    SCHEDULE_MANAGE = 'schedule.manage'
     AUDIT_VIEW = 'audit.view'
     DATA_EXPORT = 'data.export'
     BILLING_LINK_MANAGE = 'billing_link.manage'
@@ -37,6 +39,7 @@ _VIEW_PERMISSIONS = {
     Permission.WORKSPACE_VIEW,
     Permission.MEMBER_VIEW,
     Permission.RESOURCE_VIEW,
+    Permission.SCHEDULE_VIEW,
 }
 
 _ROLE_PERMISSIONS: typing.Final = types.MappingProxyType(
@@ -57,6 +60,7 @@ _ROLE_PERMISSIONS: typing.Final = types.MappingProxyType(
                 Permission.RESOURCE_MANAGE,
                 Permission.RUNTIME_OPERATE,
                 Permission.PROVIDER_SECRET_MANAGE,
+                Permission.SCHEDULE_MANAGE,
             }
         ),
         WorkspaceRole.OPERATOR: frozenset(_VIEW_PERMISSIONS | {Permission.RUNTIME_OPERATE}),

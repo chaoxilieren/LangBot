@@ -22,12 +22,14 @@ bases and plugin binding. Both use assistant exposure.
 
 ## HTTP operation transport
 
-`OperationsRouterGroup` exposes `/api/v1/operations` with `USER_TOKEN_OR_API_KEY`
-authentication. Only the catalog GET uses `operation_catalog()`. An individual
-GET uses `lookup_operation()` and builds schemas for the selected operation.
-Both apply principal and permission filters and omit `exposure: none`.
-POSTs look up the requested ID without generating catalog schemas. They can
-invoke known IDs, including streaming operations omitted from discovery.
+`OperationsRouterGroup` exposes `/api/v1/operations`. Catalog and describe GET
+routes use `USER_TOKEN_OR_API_KEY`. POST execute and stream routes also accept a
+bot credential (`USER_TOKEN_API_KEY_OR_BOT_CREDENTIAL`). Only the catalog GET
+uses `operation_catalog()`. An individual GET uses `lookup_operation()` and
+builds schemas for the selected operation. Both apply principal and permission
+filters and omit `exposure: none`. POSTs look up the requested ID without
+generating catalog schemas. They can invoke known IDs, including streaming
+operations omitted from discovery. Bot credentials never receive the catalog.
 `execute()` and `stream()` enforce their existing principal, permission, input,
 placement and audit rules. No operation handlers are duplicated in the transport.
 

@@ -26,6 +26,7 @@ from .media import MediaReferenceText, MediaReferenceJSON
 TENANT_SETTING = 'langbot.workspace_uuid'
 ACCOUNT_SETTING = 'langbot.account_uuid'
 API_KEY_HASH_SETTING = 'langbot.api_key_hash'
+BOT_CREDENTIAL_HASH_SETTING = 'langbot.bot_credential_hash'
 INVITATION_HASH_SETTING = 'langbot.invitation_hash'
 INSTANCE_SETTING = 'langbot.instance_uuid'
 IDENTITY_DIGEST_SETTING = 'langbot.identity_digest'
@@ -37,6 +38,7 @@ TENANT_POLICY_NAME = 'langbot_workspace_isolation'
 LOCAL_DIRECTORY_WRITE_POLICY_NAME = 'langbot_workspace_local_directory_write'
 ACCOUNT_DISCOVERY_POLICY_NAME = 'langbot_account_discovery'
 API_KEY_DISCOVERY_POLICY_NAME = 'langbot_api_key_discovery'
+BOT_CREDENTIAL_DISCOVERY_POLICY_NAME = 'langbot_bot_credential_discovery'
 INVITATION_DISCOVERY_POLICY_NAME = 'langbot_invitation_discovery'
 INSTANCE_DISCOVERY_POLICY_NAME = 'langbot_instance_discovery'
 DIRECTORY_PROJECTION_POLICY_NAME = 'langbot_directory_projection'
@@ -57,6 +59,7 @@ TENANT_TABLE_COLUMNS: dict[str, str] = {
     'agents': 'workspace_uuid',
     'bots': 'workspace_uuid',
     'bot_admins': 'workspace_uuid',
+    'bot_credentials': 'workspace_uuid',
     'binary_storages': 'workspace_uuid',
     'content_objects': 'workspace_uuid',
     'content_aliases': 'workspace_uuid',
@@ -132,6 +135,7 @@ class PersistenceScopeKind(enum.StrEnum):
     WORKSPACE = 'workspace'
     ACCOUNT_DISCOVERY = 'account_discovery'
     API_KEY_DISCOVERY = 'api_key_discovery'
+    BOT_CREDENTIAL_DISCOVERY = 'bot_credential_discovery'
     INVITATION_DISCOVERY = 'invitation_discovery'
     INSTANCE_DISCOVERY = 'instance_discovery'
     IDENTITY_DISCOVERY = 'identity_discovery'
@@ -158,6 +162,10 @@ class PersistenceScope:
     @classmethod
     def api_key(cls, key_hash: str) -> PersistenceScope:
         return cls._one(PersistenceScopeKind.API_KEY_DISCOVERY, API_KEY_HASH_SETTING, key_hash)
+
+    @classmethod
+    def bot_credential(cls, key_hash: str) -> PersistenceScope:
+        return cls._one(PersistenceScopeKind.BOT_CREDENTIAL_DISCOVERY, BOT_CREDENTIAL_HASH_SETTING, key_hash)
 
     @classmethod
     def invitation(cls, token_hash: str) -> PersistenceScope:
@@ -1032,6 +1040,7 @@ class TenantScopedAsyncSession(sqlalchemy_asyncio.AsyncSession):
             TENANT_SETTING,
             ACCOUNT_SETTING,
             API_KEY_HASH_SETTING,
+            BOT_CREDENTIAL_HASH_SETTING,
             INVITATION_HASH_SETTING,
             INSTANCE_SETTING,
             IDENTITY_DIGEST_SETTING,
@@ -1428,6 +1437,7 @@ class TenantUnitOfWork:
                     in {
                         PersistenceScopeKind.ACCOUNT_DISCOVERY,
                         PersistenceScopeKind.API_KEY_DISCOVERY,
+                        PersistenceScopeKind.BOT_CREDENTIAL_DISCOVERY,
                         PersistenceScopeKind.INVITATION_DISCOVERY,
                         PersistenceScopeKind.INSTANCE_DISCOVERY,
                         PersistenceScopeKind.IDENTITY_DISCOVERY,
