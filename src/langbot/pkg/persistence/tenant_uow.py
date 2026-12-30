@@ -61,6 +61,8 @@ TENANT_TABLE_COLUMNS: dict[str, str] = {
     'bot_admins': 'workspace_uuid',
     'bot_credentials': 'workspace_uuid',
     'bot_session_remarks': 'workspace_uuid',
+    'bot_target_allowlist_entries': 'workspace_uuid',
+    'bot_target_policies': 'workspace_uuid',
     'binary_storages': 'workspace_uuid',
     'content_objects': 'workspace_uuid',
     'content_aliases': 'workspace_uuid',

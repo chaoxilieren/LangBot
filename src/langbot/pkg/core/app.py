@@ -35,6 +35,7 @@ from ..api.http.service import workflow as workflow_service
 from ..api.http.service import agent as agent_service
 from ..api.http.service import bot as bot_service
 from ..api.http.service import bot_session_candidate as bot_session_candidate_service
+from ..api.http.service import bot_target_allowlist as bot_target_allowlist_service
 from ..api.http.service import knowledge as knowledge_service
 from ..api.http.service import mcp as mcp_service
 from ..api.http.service import apikey as apikey_service
@@ -225,6 +226,8 @@ class Application:
     bot_credential_service = None
 
     bot_session_candidate_service: bot_session_candidate_service.BotSessionCandidateService = None
+
+    bot_target_allowlist_service: bot_target_allowlist_service.BotTargetAllowlistService = None
 
     knowledge_service: knowledge_service.KnowledgeService = None
 
