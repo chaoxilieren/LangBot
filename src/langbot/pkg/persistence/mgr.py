@@ -70,6 +70,7 @@ _ALEMBIC_TENANT_TABLES = {
     'bots',
     'bot_admins',
     'bot_credentials',
+    'bot_session_remarks',
     'session_push_webhooks',
     'binary_storages',
     'content_objects',

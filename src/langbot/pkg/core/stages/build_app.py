@@ -29,6 +29,7 @@ from ...api.http.service import agent as agent_service
 from ...api.http.service import schedule as schedule_service
 from ...api.http.service import bot as bot_service
 from ...api.http.service import bot_credential as bot_credential_service
+from ...api.http.service import bot_session_candidate as bot_session_candidate_service
 from ...api.http.service import knowledge as knowledge_service
 from ...api.http.service import mcp as mcp_service
 from ...api.http.service import apikey as apikey_service
@@ -151,6 +152,9 @@ class BuildAppStage(stage.BootingStage):
 
         bot_credential_service_inst = bot_credential_service.BotCredentialService(ap)
         ap.bot_credential_service = bot_credential_service_inst
+
+        bot_session_candidate_service_inst = bot_session_candidate_service.BotSessionCandidateService(ap)
+        ap.bot_session_candidate_service = bot_session_candidate_service_inst
 
         knowledge_service_inst = knowledge_service.KnowledgeService(ap)
         ap.knowledge_service = knowledge_service_inst

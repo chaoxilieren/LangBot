@@ -449,6 +449,14 @@ OPERATION_DOCS: dict[str, OperationDoc] = {
         risk='read',
         exposure='none',
     ),
+    'bot.session_candidates': OperationDoc(
+        domain='bot',
+        label={'zh_Hans': '会话候选', 'en_US': 'Session Candidates'},
+        summary='List session candidates of the bot bound to this credential.',
+        description='Return group and person chats that have already produced messages for the bound bot. Each item includes the send type and id, plus the session remark when an admin has set one. Optional type filter, search by remark, display name or id, and pagination apply only to that bot. Optional bot_uuid must match the bound bot.',
+        risk='read',
+        exposure='none',
+    ),
     'bot.list': OperationDoc(
         domain='bot',
         label={'zh_Hans': '机器人列表', 'en_US': 'List Bots'},

@@ -1710,8 +1710,25 @@ def _special_operations():
     class BotMeInput(Input):
         bot_uuid: str | None = Field(default=None, min_length=1)
 
+    class BotSessionCandidatesInput(Input):
+        bot_uuid: str | None = Field(default=None, min_length=1)
+        types: list[str] | None = None
+        q: str = ''
+        limit: int = 50
+        offset: int = 0
+
     async def _bot_me(ap, context, payload):
         return await ap.bot_credential_service.get_bound_bot_identity(context, payload.bot_uuid)
+
+    async def _bot_session_candidates(ap, context, payload):
+        return await ap.bot_session_candidate_service.list_bound_candidates(
+            context,
+            requested_bot_uuid=payload.bot_uuid,
+            types=payload.types,
+            q=payload.q,
+            limit=payload.limit,
+            offset=payload.offset,
+        )
 
     result = [
         Operation(
@@ -1719,6 +1736,14 @@ def _special_operations():
             Permission.SCHEDULE_VIEW,
             _bot_me,
             BotMeInput,
+            dict,
+            principals=frozenset({PrincipalType.BOT_CREDENTIAL}),
+        ),
+        Operation(
+            'bot.session_candidates',
+            Permission.SCHEDULE_VIEW,
+            _bot_session_candidates,
+            BotSessionCandidatesInput,
             dict,
             principals=frozenset({PrincipalType.BOT_CREDENTIAL}),
         ),

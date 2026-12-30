@@ -223,7 +223,10 @@ async def test_every_registered_operation_denies_missing_permission():
                 await anext(api.stream(spec.operation_id, denied_context, {}))
             else:
                 await api.execute(spec.operation_id, denied_context, {})
-        assert error.value.error.code == 'permission_denied', spec.operation_id
+        if spec.principals == frozenset({PrincipalType.BOT_CREDENTIAL}):
+            assert error.value.error.code == 'invalid_authentication', spec.operation_id
+        else:
+            assert error.value.error.code == 'permission_denied', spec.operation_id
         spec.as_dict()
 
 

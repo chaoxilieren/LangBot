@@ -27,7 +27,7 @@ BOT_CREDENTIAL_PERMISSIONS = frozenset(
         Permission.SCHEDULE_MANAGE.value,
     }
 )
-BOT_CREDENTIAL_OPERATIONS = frozenset({'bot.me'})
+BOT_CREDENTIAL_OPERATIONS = frozenset({'bot.me', 'bot.session_candidates'})
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
